@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {calculate,newQuote,lineAmount,quoteSchema,validateForSave} from '../app/quote-model.ts';
+test('含稅與未稅計算保持總額平衡',()=>{const q=newQuote(undefined,true);for(let n=0;n<=20000;n++){const t=calculate({...q,items:[{...q.items[0],price:n}]});assert.equal(t.total,n);assert.equal(t.sales+t.tax,n);const x=calculate({...q,priceMode:'exclusive',items:[{...q.items[0],price:n}]});assert.equal(x.tax,Math.floor((n+10)/20));assert.equal(x.sales+x.tax,x.total);}});
+test('折扣先於營業稅與小數四捨五入',()=>{const q=newQuote(undefined,true);assert.deepEqual(calculate({...q,discountType:'percent',discount:10}),{sub:63000,discount:6300,sales:54000,tax:2700,total:56700});assert.equal(lineAmount({qty:1.25,price:100.4}),126);assert.equal(calculate({...q,priceMode:'exclusive',items:[{...q.items[0],price:10}]}).tax,1);});
+test('課稅類別分開處理',()=>{const q=newQuote(undefined,true);for(const taxType of ['zero','exempt','receipt'])assert.equal(calculate({...q,taxType,priceMode:'exclusive'}).tax,0);assert.ok(validateForSave({...q,taxType:'zero',status:'sent',taxBasis:''}));});
+test('拒絕不合法的折扣、日期、數量與品項',()=>{const q=newQuote(undefined,true);for(const p of [{discount:999999},{date:'2026-02-30'},{validUntil:'2020-01-01'},{items:[{...q.items[0],qty:-1}]},{items:[q.items[0],q.items[0]]},{items:[{...q.items[0],price:1.001}]}])assert.equal(quoteSchema.safeParse({...q,...p}).success,false);});
